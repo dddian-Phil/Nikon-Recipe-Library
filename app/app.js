@@ -54,6 +54,94 @@ const fmt=(key,value)=>value==='gamma'?'自定义曲线（未公开曲线数值�
 const recipeFavorite=id=>library.records.recipeFavorites.includes(id);
 const myPhotos=id=>library.captures.filter(p=>p.recipeId===id);
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+
+// Colour is the subject: every image lends its palette to its card, the page and the reading room.
+const root=document.documentElement,reduceMotion=matchMedia('(prefers-reduced-motion: reduce)'),motionOK=()=>!reduceMotion.matches;
+function syncMotion(){root.classList.toggle('motion-ok',motionOK())}syncMotion();reduceMotion.addEventListener?.('change',syncMotion);
+const PALETTE_KEY='nikon-palettes-v1',palettes=new Map();let paletteSaveTimer;
+try{for(const [key,value]of Object.entries(JSON.parse(localStorage.getItem(PALETTE_KEY)||'{}')))if(Array.isArray(value?.colors)&&Array.isArray(value?.accents))palettes.set(key,value)}catch{}
+function savePalettes(){clearTimeout(paletteSaveTimer);paletteSaveTimer=setTimeout(()=>{try{localStorage.setItem(PALETTE_KEY,JSON.stringify(Object.fromEntries([...palettes].slice(-500))))}catch{}},800)}
+const toHex=rgb=>'#'+rgb.map(v=>Math.round(Math.min(255,Math.max(0,v))).toString(16).padStart(2,'0')).join('');
+function toHsl([r,g,b]){r/=255;g/=255;b/=255;const max=Math.max(r,g,b),min=Math.min(r,g,b),l=(max+min)/2,d=max-min;if(!d)return [0,0,l];const s=d/(1-Math.abs(2*l-1)),h=max===r?((g-b)/d)%6:max===g?(b-r)/d+2:(r-g)/d+4;return [(h*60+360)%360,s,l]}
+function fromHsl([h,s,l]){const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2,[r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return [(r+m)*255,(g+m)*255,(b+m)*255]}
+// A luminous, readable version of a colour for glows and the title gradient.
+function liftColor(rgb){const [h,s,l]=toHsl(rgb);return toHex(fromHsl([h,Math.min(.82,Math.max(s,.26)),Math.min(.74,Math.max(l,.56))]))}
+function extractPalette(img){
+ const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)return null;
+ const scale=Math.min(1,56/Math.max(w,h)),cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale)),canvas=document.createElement('canvas');canvas.width=cw;canvas.height=ch;
+ let pixels;try{const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,cw,ch);pixels=ctx.getImageData(0,0,cw,ch).data}catch{return null}
+ const buckets=new Map();
+ for(let i=0;i<pixels.length;i+=4){if(pixels[i+3]<128)continue;const r=pixels[i],g=pixels[i+1],b=pixels[i+2],key=(r>>4)<<8|(g>>4)<<4|(b>>4);let bucket=buckets.get(key);if(!bucket)buckets.set(key,bucket=[0,0,0,0]);bucket[0]++;bucket[1]+=r;bucket[2]+=g;bucket[3]+=b}
+ if(!buckets.size)return null;
+ const picked=[];
+ for(const c of [...buckets.values()].map(([n,r,g,b])=>({n,rgb:[r/n,g/n,b/n]})).sort((a,b)=>b.n-a.n)){const near=picked.find(p=>Math.hypot(p.rgb[0]-c.rgb[0],p.rgb[1]-c.rgb[1],p.rgb[2]-c.rgb[2])<52);if(near)near.n+=c.n;else if(picked.length<5)picked.push({...c})}
+ const sum=picked.reduce((total,c)=>total+c.n,0),score=c=>{const [,s,l]=toHsl(c.rgb);return (s+.08)*(1-Math.min(1,Math.abs(l-.5)*1.5))*Math.sqrt(c.n/sum)};
+ const vivid=[...picked].sort((a,b)=>score(b)-score(a)),accents=vivid.slice(0,3).map(c=>liftColor(c.rgb));
+ return {colors:[...picked].sort((a,b)=>toHsl(a.rgb)[2]-toHsl(b.rgb)[2]).map(c=>({hex:toHex(c.rgb),share:Math.round(c.n/sum*1000)/1000})),glow:accents[0],accents};
+}
+function whenPalette(img,callback){
+ const key=img?.getAttribute('src');if(!key)return;
+ if(palettes.has(key)){callback(palettes.get(key));return}
+ const run=()=>{if(!palettes.has(key)){const palette=extractPalette(img);if(!palette)return;palettes.set(key,palette);savePalettes()}callback(palettes.get(key))};
+ if(img.complete&&img.naturalWidth)run();else img.addEventListener('load',run,{once:true});
+}
+function swatchStrip(){const strip=el('div',undefined,'swatches');strip.setAttribute('aria-hidden','true');return strip}
+function paintTile(tile,palette){
+ tile.paletteData=palette;tile.style.setProperty('--glow',palette.glow);
+ tile.querySelector('.swatches')?.replaceChildren(...palette.colors.map((color,index)=>{const swatch=el('span');swatch.style.background=color.hex;swatch.style.flexGrow=Math.max(.06,color.share);swatch.style.setProperty('--n',index);return swatch}));
+ if(tile===centerTile&&!ambientHover&&!document.querySelector('dialog[open]'))setAmbient(palette);
+}
+function attachPalette(tile,img){if(img)whenPalette(img,palette=>paintTile(tile,palette))}
+let ambientHover=false,centerTile=null;
+function setAmbient(palette){if(!palette)return;const [a,b=a,c=b]=palette.accents;root.style.setProperty('--amb-a',a);root.style.setProperty('--amb-b',b);root.style.setProperty('--amb-c',c)}
+$('grid').addEventListener('pointerover',event=>{if(event.pointerType==='touch')return;const tile=event.target.closest('.recipe-tile');if(tile?.paletteData){ambientHover=true;setAmbient(tile.paletteData)}});
+$('grid').addEventListener('pointerleave',()=>{ambientHover=false});
+// The tile crossing the middle of the screen colours the page while scrolling, including on phones.
+const centerWatch='IntersectionObserver' in window?new IntersectionObserver(entries=>{const hit=entries.filter(entry=>entry.isIntersecting).pop();if(!hit)return;centerTile=hit.target;if(!ambientHover&&!document.querySelector('dialog[open]')&&centerTile.paletteData)setAmbient(centerTile.paletteData)},{rootMargin:'-45% 0px -45% 0px'}):null;
+const revealer='IntersectionObserver' in window?new IntersectionObserver(entries=>{let order=0;for(const entry of entries){if(!entry.isIntersecting)continue;entry.target.style.setProperty('--reveal-delay',Math.min(order++,8)*55+'ms');entry.target.classList.add('is-revealed');revealer.unobserve(entry.target)}},{rootMargin:'0px 0px -4% 0px'}):null;
+let lastGridKey='';
+function watchGrid(key){
+ centerWatch?.disconnect();revealer?.disconnect();const reveal=key!==lastGridKey&&motionOK()&&!!revealer;lastGridKey=key;
+ for(const tile of $('grid').children){centerWatch?.observe(tile);if(reveal){tile.classList.add('will-reveal');revealer.observe(tile)}}
+}
+function paletteBlock(img,dialog){
+ const block=el('div',undefined,'palette-block'),row=el('div',undefined,'palette-row');block.hidden=true;block.append(el('span','色彩印象','palette-label'),row);
+ whenPalette(img,palette=>{
+  dialog.style.setProperty('--d-a',palette.accents[0]);dialog.style.setProperty('--d-b',palette.accents[1]||palette.accents[0]);setAmbient(palette);
+  row.replaceChildren(...palette.colors.map((color,index)=>{const value=color.hex.toUpperCase(),chip=button('',()=>copyColor(value),'palette-chip');chip.style.setProperty('--chip',color.hex);chip.style.setProperty('--n',index);chip.title='复制 '+value;chip.setAttribute('aria-label','复制颜色 '+value);chip.append(el('span',value,'palette-hex'));return chip}));block.hidden=false;
+ });
+ return block;
+}
+async function copyColor(value){try{await navigator.clipboard.writeText(value);toast('已复制 '+value)}catch{toast(value)}}
+// The thumbnail flies smoothly into the viewer and returns to its place on close without delaying DOM updates.
+function openFromCard(card,open){
+ const img=card.querySelector('img'),from=img&&motionOK()?img.getBoundingClientRect():null;
+ open();
+ if(!from||!from.width||!from.height)return;
+ const target=document.querySelector('dialog[open] .detailimage img');if(!target)return;
+ const animate=()=>{
+  const to=target.getBoundingClientRect();if(!to.width||!to.height)return;
+  const dx=from.left+from.width/2-(to.left+to.width/2),dy=from.top+from.height/2-(to.top+to.height/2);
+  const scale=Math.min(from.width/to.width,from.height/to.height);
+  target.animate([{transform:`translate(${dx}px,${dy}px) scale(${scale})`,opacity:.85},{transform:'none',opacity:1}],{duration:440,easing:'cubic-bezier(.2,.75,.15,1)'});
+ };
+ if(target.complete&&target.naturalWidth)animate();else target.addEventListener('load',animate,{once:true});
+}
+function closeViewer(kind){
+ const dialog=viewerDialog(kind);if(!dialog.open)return;
+ const id=String(viewers[kind].id??''),fromImg=dialog.querySelector('.detailimage img'),from=fromImg&&motionOK()?fromImg.getBoundingClientRect():null;
+ const target=document.querySelector(kind==='photo'?`.photo-tile[data-photo-id="${CSS.escape(id)}"] .card img`:`.recipe-tile[data-recipe-id="${CSS.escape(id)}"] .card img`);
+ dialog.close();
+ if(!from||!from.width||!target)return;
+ const to=target.getBoundingClientRect();if(!to.width||to.bottom<=0||to.top>=innerHeight)return;
+ const ghost=fromImg.cloneNode(false);ghost.className='fly-ghost';
+ Object.assign(ghost.style,{left:from.left+'px',top:from.top+'px',width:from.width+'px',height:from.height+'px'});
+ document.body.append(ghost);
+ const dx=to.left+to.width/2-(from.left+from.width/2),dy=to.top+to.height/2-(from.top+from.height/2);
+ const scale=Math.min(to.width/from.width,to.height/from.height);
+ const anim=ghost.animate([{transform:'none',opacity:1},{transform:`translate(${dx}px,${dy}px) scale(${scale})`,opacity:.9}],{duration:360,easing:'cubic-bezier(.2,.75,.15,1)'});
+ anim.onfinish=anim.oncancel=()=>ghost.remove();
+}
 function setOptions(id,values){const selected=$(id).value,options=[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN'));while($(id).options.length>1)$(id).remove(1);for(const value of options){const option=el('option',value);option.value=value;$(id).append(option)}$(id).value=options.includes(selected)?selected:''}
 function populateFilters(){const items=pane==='recipes'?rs:library.captures;setOptions('camera',items.map(item=>item.camera));setOptions('lens',items.map(item=>item.lens));setOptions('base',items.map(item=>pane==='recipes'?item.pictureControl.baseName:item.pictureControlBase));rebuildAuthors();if(!authorCounts.has($('author').value))$('author').value=''}
 function restorePaneFilters(){populateFilters();for(const key of controls)$(key).value=paneFilters[pane][key]||'';populateFilters();$('only-favorites').checked=!!paneFilters[pane].favorites}
@@ -94,13 +182,13 @@ function update(){
   total=rs.length;
   const list=rs.filter(r=>(!state.author||r.authors.includes(state.author))&&(!state.camera||r.camera===state.camera)&&(!state.lens||r.lens===state.lens)&&(!state.base||r.pictureControl.baseName===state.base)&&(!favorites||recipeFavorite(r.id))&&(!$('only-mine').checked||myPhotos(r.id).length>0)&&(!$('only-new').checked||newRecipeIds.has(r.id))&&(!query||[r.name,...r.authors,r.camera,r.lens,r.description,r.outline].join(' ').toLocaleLowerCase().includes(query)));
   const order=$('recipe-sort').value;if(order!=='official')list.sort((a,b)=>(order==='new'?Number(newRecipeIds.has(b.id))-Number(newRecipeIds.has(a.id)):0)||(Date.parse(b.publicDate)||0)-(Date.parse(a.publicDate)||0)||a.id.localeCompare(b.id));
-  visibleRecipeIds=list.map(r=>r.id);count=list.length;for(const r of list){const tile=el('article',undefined,'recipe-tile');tile.dataset.recipeId=r.id;const card=button('',()=>openRecipe(r),'card');card.setAttribute('aria-label','查看 '+r.name);const img=el('img');img.src=r.image;img.alt=r.name;img.loading='lazy';img.decoding='async';const body=el('div',undefined,'text');body.append(el('h3',r.name));if(newRecipeIds.has(r.id))body.append(el('span','新增','new-badge'));body.append(el('div',r.authors.join(' / '),'author'),el('div',r.camera,'gear'),el('div',r.lens,'gear'),el('div','发布于 '+r.publicDate.slice(0,10),'date'));card.append(img,body);const actions=el('div',undefined,'tile-actions');actions.append(favoriteButton(r.id));const own=myPhotos(r.id);if(own.length)actions.append(button('我的实拍 '+own.length+' 张',()=>openRecipe(r),'photo-count'));tile.append(card,actions);fragment.append(tile)}
+  visibleRecipeIds=list.map(r=>r.id);count=list.length;for(const r of list){const tile=el('article',undefined,'recipe-tile');tile.dataset.recipeId=r.id;const card=button('',()=>openFromCard(card,()=>openRecipe(r)),'card');card.setAttribute('aria-label','查看 '+r.name);const img=el('img');img.src=r.image;img.alt=r.name;img.loading='lazy';img.decoding='async';const body=el('div',undefined,'text');body.append(el('h3',r.name));if(newRecipeIds.has(r.id))body.append(el('span','新增','new-badge'));body.append(el('div',r.authors.join(' / '),'author'),el('div',r.camera,'gear'),el('div',r.lens,'gear'),el('div','发布于 '+r.publicDate.slice(0,10),'date'));card.append(img,swatchStrip(),body);const actions=el('div',undefined,'tile-actions');actions.append(favoriteButton(r.id));const own=myPhotos(r.id);if(own.length)actions.append(button('我的实拍 '+own.length+' 张',()=>openRecipe(r),'photo-count'));tile.append(card,actions);attachPalette(tile,img);fragment.append(tile)}
  }else{
   total=library.captures.length;
   const list=library.captures.filter(p=>{const r=recipeById.get(p.recipeId);return(!state.author||r?.authors.includes(state.author))&&(!state.camera||p.camera===state.camera)&&(!state.lens||p.lens===state.lens)&&(!state.base||p.pictureControlBase===state.base)&&(!favorites||p.favorite)&&(!$('only-unmatched').checked||!p.recipeId)&&(!query||[p.name,p.camera,p.lens,p.pictureControlName,r?.name,...(r?.authors||[]),...p.files.map(f=>f.path)].join(' ').toLocaleLowerCase().includes(query))});
   visiblePhotoIds=list.map(p=>p.id);for(const id of selectedPhotoIds)if(!visiblePhotoIds.includes(id))selectedPhotoIds.delete(id);count=list.length;for(const p of list)fragment.append(photoTile(p));
  }
- $('grid').replaceChildren(fragment);$('count').textContent=`${count===total?count:count+' / '+total} ${pane==='recipes'?'个方案':'张实拍'}`;$('empty').hidden=!!count;$('empty').textContent=pane==='photos'&&total===0?(data.mode==='static'?'还没有发布的实拍照片。':'点击下方「添加照片」或将照片拖到添加区域，开始记录你的色彩。'):'没有符合条件的内容，请调整筛选。';
+ $('grid').replaceChildren(fragment);watchGrid(pane+'|'+(pane==='recipes'?visibleRecipeIds:visiblePhotoIds).join(','));$('count').textContent=`${count===total?count:count+' / '+total} ${pane==='recipes'?'个方案':'张实拍'}`;$('empty').hidden=!!count;$('empty').textContent=pane==='photos'&&total===0?(data.mode==='static'?'还没有发布的实拍照片。':'点击下方「添加照片」或将照片拖到添加区域，开始记录你的色彩。'):'没有符合条件的内容，请调整筛选。';
  renderFilterChips();renderPhotoControls();
 }
 function photoAssociationStatus(p){
@@ -114,7 +202,7 @@ function photoAssociationStatus(p){
 }
 function photoTile(p){
  const selecting=selectingPhotos&&data.mode!=='static',tile=el('article',undefined,'recipe-tile photo-tile'+(selecting?' is-selecting':''));tile.dataset.photoId=p.id;
- const card=button('',()=>{if(selecting){if(deletingPhoto)return;selectedPhotoIds.has(p.id)?selectedPhotoIds.delete(p.id):selectedPhotoIds.add(p.id);card.setAttribute('aria-pressed',String(selectedPhotoIds.has(p.id)));renderPhotoControls()}else openPhoto(p.id)},'card');card.setAttribute('aria-label',(selecting?'选择实拍 ':'查看实拍 ')+p.name);if(selecting)card.setAttribute('aria-pressed',String(selectedPhotoIds.has(p.id)));
+ const card=button('',()=>{if(selecting){if(deletingPhoto)return;selectedPhotoIds.has(p.id)?selectedPhotoIds.delete(p.id):selectedPhotoIds.add(p.id);card.setAttribute('aria-pressed',String(selectedPhotoIds.has(p.id)));renderPhotoControls()}else openFromCard(card,()=>openPhoto(p.id))},'card');card.setAttribute('aria-label',(selecting?'选择实拍 ':'查看实拍 ')+p.name);if(selecting)card.setAttribute('aria-pressed',String(selectedPhotoIds.has(p.id)));
  if(p.preview){const img=el('img');img.src='/'+p.preview;img.alt=p.name;img.loading='lazy';card.append(img)}else card.append(el('div','暂无预览，可打开原文件','placeholder'));
  const body=el('div',undefined,'text'),r=recipeById.get(p.recipeId),automatic=String(p.pictureControlName||'').trim().toUpperCase()==='AUTO';
  const caption=el('div',undefined,'photo-caption');caption.append(el('h3',p.name));
@@ -122,10 +210,10 @@ function photoTile(p){
  body.append(caption);
  const scheme=r?r.name:automatic?'自动优化校准（AUTO）':p.pictureControlName;
  if(scheme)body.append(el('div',scheme,'author'));
- body.append(el('div',p.camera+' · '+p.lens,'gear'),el('div',formatTakenAt(p.takenAt)||'未提供拍摄时间','date'));card.append(body);
+ body.append(el('div',p.camera+' · '+p.lens,'gear'),el('div',formatTakenAt(p.takenAt)||'未提供拍摄时间','date'));card.append(swatchStrip(),body);
  const actions=el('div',undefined,'tile-actions'),status=photoAssociationStatus(p);
  actions.append(photoLikeButton(p),el('span',status.text,'muted photo-association'+(status.warning?' is-unmatched':'')));
- tile.append(card,actions);return tile;
+ tile.append(card,actions);attachPalette(tile,card.querySelector('img'));return tile;
 }
 function parameterTable(title,obj){const section=el('section',undefined,'section');section.append(el('h3',title));const table=el('table');for(const[key,value]of Object.entries(obj)){const tr=el('tr');tr.append(el('th',data.labels[key]||key),el('td',fmt(key,value)));table.append(tr)}section.append(table);return section}
 function miniPhotos(photos){const grid=el('div',undefined,'photo-grid');for(const p of photos){const b=button('',()=>openPhoto(p.id,photos.map(p=>p.id)),'photo-mini');b.setAttribute('aria-label','查看实拍 '+p.name);if(p.preview){const img=el('img');img.src='/'+p.preview;img.alt=p.name;img.loading='lazy';b.append(img)}else b.append(el('div','无预览','placeholder'));const caption=el('span');if(p.favorite)caption.append(favoriteIcon(true,'photo'));caption.append(document.createTextNode(p.name));b.append(caption);grid.append(b)}return grid}
@@ -133,14 +221,14 @@ function renderRecipePhotos(r){const target=$('recipe-my-photos');if(!target)ret
 function openRecipe(r,queue=null){
  prepareViewer('recipe',r.id,queue);
  activeRecipe=r.id;const content=$('detail');content.replaceChildren();const photo=el('div',undefined,'detailimage'),img=el('img');img.src=r.image;img.alt=r.name;photo.append(img,el('p','官网展示样片 · '+(r.imageInfo?`${r.imageInfo.width} × ${r.imageInfo.height} px`:'')));
- const text=el('div'),title=el('h2',r.name);title.id='detailtitle';text.append(title,el('p',r.authors.join(' / '),'author'),el('p',r.camera+' / '+r.lens,'muted'));const favorite=el('div');favorite.id='recipe-detail-favorite';text.append(favorite);const own=el('section',undefined,'section');own.id='recipe-my-photos';text.append(own);
+ const text=el('div'),title=el('h2',r.name);title.id='detailtitle';text.append(title,el('p',r.authors.join(' / '),'author'),el('p',r.camera+' / '+r.lens,'muted'),paletteBlock(img,$('modal')));const favorite=el('div');favorite.id='recipe-detail-favorite';text.append(favorite);const own=el('section',undefined,'section');own.id='recipe-my-photos';text.append(own);
  for(const [heading,value]of[['概要',r.outline],['方案介绍',r.description],['备注',r.memo]]){const body=(value||'').replace(/^\s*创作者的(?:说明|介绍)[：:\t ]*(?:\r?\n|$)\s*/,'').trim();if(body)text.append(el('h3',heading),el('p',body,'prose'));}
  text.append(parameterTable('优化校准',r.pictureControl),parameterTable('官网样片拍摄参数',r.exif));const links=el('div',undefined,'links');for(const[label,path]of[['打开官网样片',r.image],['完整公开数据','catalog/raw/details/'+r.id+'.json'],['查看官网',r.source]]){const a=el('a',label);a.href=path;a.target='_blank';a.rel='noopener';links.append(a)}text.append(links);content.append(photo,text);renderRecipePhotos(r);img.addEventListener('click',()=>toggleFocus('recipe'));syncViewer('recipe');if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0;
 }
 function openPhoto(id,queue=null){
  const p=library.captures.find(p=>p.id===id);if(!p)return;activePhoto=id;const content=$('photo-detail');content.replaceChildren();const photo=el('div',undefined,'detailimage');if(p.preview){const img=el('img');img.src='/'+p.preview;img.alt=p.name;photo.append(img)}else photo.append(el('div',p.previewIssue||'暂无预览','placeholder'));
  prepareViewer('photo',id,queue);
- const info=el('div'),title=el('h2',p.name);title.id='photo-title';info.append(title,el('p',p.camera+' / '+p.lens,'muted'));const r=recipeById.get(p.recipeId);info.append(el('h3','这张照片使用的方案'));
+ const info=el('div'),title=el('h2',p.name);title.id='photo-title';info.append(title,el('p',p.camera+' / '+p.lens,'muted'));const shown=photo.querySelector('img');if(shown)info.append(paletteBlock(shown,$('photo-modal')));const r=recipeById.get(p.recipeId);info.append(el('h3','这张照片使用的方案'));
  if(r){info.append(el('p',r.name));info.append(el('p','作者：'+r.authors.join(' / '),'muted'));info.append(button('查看这个云创方案',()=>{$('photo-modal').close();openRecipe(r)}))}else info.append(el('p',p.pictureControlName==='AUTO'?'相机记录为 AUTO（自动优化校准），未关联具体云创。':'尚未关联到具体云创方案。'));
  info.append(el('p','相机记录：'+(p.pictureControlName||'未提供')+' / '+(p.pictureControlBase||'未提供'),'muted'));
  const fileIssues=(p.issues||[]).filter(issue=>!['missing_picture_control','picture_control_unavailable','picture_control_encoding','incomplete_picture_control','unsupported_picture_control','conflicting_picture_control'].includes(issue.code));
@@ -294,8 +382,8 @@ for(const type of['dragenter','dragover','dragleave','drop'])$('photo-import').a
 });
 document.addEventListener('dragend',resetPhotoDrag);window.addEventListener('blur',resetPhotoDrag);
 $('import-records').onclick=()=>$('records-file').click();$('records-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{const incoming=JSON.parse(await file.text());acceptState(await api('/api/import',incoming));toast('备份已合并，原有收藏已保留')}catch(error){toast('导入失败：'+error.message)}event.target.value=''};
-$('close').onclick=()=>$('modal').close();$('photo-close').onclick=()=>$('photo-modal').close();$('photo-like').onclick=()=>activePhoto&&mutate({action:'toggle_photo',id:activePhoto});
-for(const dialog of[$('modal'),$('photo-modal'),$('author-picker')])dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close()}});
+$('close').onclick=()=>closeViewer('recipe');$('photo-close').onclick=()=>closeViewer('photo');$('photo-like').onclick=()=>activePhoto&&mutate({action:'toggle_photo',id:activePhoto});
+for(const dialog of[$('modal'),$('photo-modal'),$('author-picker')])dialog.addEventListener('click',event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog===$('modal')?closeViewer('recipe'):dialog===$('photo-modal')?closeViewer('photo'):dialog.close()}});
 for(const id of controls)$(id).addEventListener(id==='q'?'input':'change',update);for(const id of['only-favorites','only-mine','only-unmatched','only-new','recipe-sort'])$(id).addEventListener('change',update);
 $('reset').onclick=()=>{for(const id of controls)$(id).value='';for(const id of['only-favorites','only-mine','only-unmatched','only-new'])$(id).checked=false;$('recipe-sort').value='latest';update()};
 function applyRoute(){const route=location.hash.slice(1);if(route.startsWith('author=')){switchPane('recipes');for(const id of controls)$(id).value='';$('author').value=decodeURIComponent(route.slice(7));update()}else if(route){const selected=recipeById.get(route);if(selected)openRecipe(selected)}}
@@ -320,7 +408,9 @@ function syncViewer(kind){
  strip.append(fragment);requestAnimationFrame(()=>{if(selected)strip.scrollLeft=selected.offsetLeft-strip.offsetLeft-strip.clientWidth/2+selected.clientWidth/2});
 }
 function toggleFocus(kind){const v=viewers[kind];v.focus=!v.focus;syncViewer(kind);viewerDialog(kind).scrollTop=0}
-function navigateViewer(kind,delta){const v=viewers[kind],index=v.queue.indexOf(v.id)+delta;if(index<0||index>=v.queue.length)return;const id=v.queue[index];kind==='photo'?openPhoto(id,v.queue):openRecipe(recipeById.get(id),v.queue);viewerDialog(kind).scrollTop=0}
+function navigateViewer(kind,delta){const v=viewers[kind],index=v.queue.indexOf(v.id)+delta;if(index<0||index>=v.queue.length)return;const id=v.queue[index];kind==='photo'?openPhoto(id,v.queue):openRecipe(recipeById.get(id),v.queue);viewerDialog(kind).scrollTop=0;
+ // Stepping through the queue slides the next image in from the direction of travel.
+ const detail=$(kind==='photo'?'photo-detail':'detail');detail.style.setProperty('--swap-from',delta>0?'28px':'-28px');detail.classList.remove('swap');void detail.offsetWidth;detail.classList.add('swap')}
 function bindViewerSwipe(kind){
  const dialog=viewerDialog(kind);let gesture=null,suppressClickUntil=0;
  const ready=()=>dialog.open&&(window.visualViewport?.scale||1)<=1.01;
@@ -360,7 +450,8 @@ for(const kind of['recipe','photo']){
  bindViewerSwipe(kind);
  viewerDialog(kind).addEventListener('focusin',event=>{if(event.target.matches('.viewer-topnav button'))event.target.classList.toggle('pointer-focus-return',!keyboardNavigation)});
  $(kind+'-prev').onclick=()=>navigateViewer(kind,-1);$(kind+'-next').onclick=()=>navigateViewer(kind,1);$(kind+'-focus').onclick=()=>toggleFocus(kind);
- viewerDialog(kind).addEventListener('close',()=>{const v=viewers[kind],origin=v.origin;v.focus=false;viewerDialog(kind).classList.remove('is-focused');requestAnimationFrame(()=>{if(origin){for(const parent of origin.parent)if(parent.node.open)parent.node.scrollTop=parent.top;if(origin.element?.isConnected){origin.element.classList.toggle('pointer-focus-return',!origin.keyboard);origin.element.focus({preventScroll:true})}window.scrollTo(origin.x,origin.y)}})});
+ viewerDialog(kind).addEventListener('cancel',event=>{if(!motionOK())return;event.preventDefault();closeViewer(kind)});
+ viewerDialog(kind).addEventListener('close',()=>{$(kind==='photo'?'photo-detail':'detail').classList.remove('swap');if(centerTile?.paletteData)setAmbient(centerTile.paletteData);const v=viewers[kind],origin=v.origin;v.focus=false;viewerDialog(kind).classList.remove('is-focused');requestAnimationFrame(()=>{if(origin){for(const parent of origin.parent)if(parent.node.open)parent.node.scrollTop=parent.top;if(origin.element?.isConnected){origin.element.classList.toggle('pointer-focus-return',!origin.keyboard);origin.element.focus({preventScroll:true})}window.scrollTo(origin.x,origin.y)}})});
 }
 $('density-comfort').onclick=()=>setDensity('comfort');$('density-compact').onclick=()=>setDensity('compact');try{setDensity(localStorage.getItem('nikon-library-density'))}catch{setDensity('comfort')}
 function openShortcuts(){const menu=$('utility-menu');if(menu.contains(document.activeElement))menu.querySelector('summary').focus({preventScroll:true});menu.open=false;$('shortcuts').showModal()}
