@@ -16,9 +16,11 @@ button,a,input,select,summary{-webkit-tap-highlight-color:transparent}
 button,summary{cursor:pointer}
 button{border:1px solid transparent;border-radius:6px;padding:8px 12px;background:transparent;transition:background .15s,color .15s,border-color .15s}
 button:hover{background:var(--hover)}button:disabled{opacity:.4;cursor:default}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+:focus{outline:none}
+html.kbd-nav :where(button,a,summary,[tabindex]):focus-visible{outline:1px solid #77776c;outline-offset:2px}
 .pointer-focus-return:focus-visible{outline:none}
-input,select{width:100%;min-width:0;border:1px solid #52524c;border-radius:6px;padding:10px 12px;background:var(--surface)}
+input,select{width:100%;min-width:0;border:1px solid #52524c;border-radius:6px;padding:10px 12px;background:var(--surface);transition:border-color .15s,background-color .15s}
+input:focus,select:focus{border-color:#6e6e66}
 input::placeholder{color:var(--muted);opacity:1}
 select{appearance:none;-webkit-appearance:none;padding-right:36px;background-image:var(--chevron);background-repeat:no-repeat;background-size:16px;background-position:right 12px center}
 a{color:inherit;text-underline-offset:4px;text-decoration-color:#72726a;text-decoration-thickness:1px}a:hover{text-decoration-color:var(--ink)}
@@ -65,12 +67,15 @@ p{margin:10px 0 16px}.muted{color:var(--muted);font-size:13px}.nowrap{white-spac
 .view-tabs{display:flex;gap:28px;flex-shrink:0}
 .view-tabs button{position:relative;padding:9px 0;border:0;border-radius:0;color:var(--muted);background:transparent;font-size:15px;white-space:nowrap}
 .view-tabs button:hover{color:var(--ink)}.view-tabs button[aria-pressed="true"]{color:var(--ink)}
+html.kbd-nav .view-tabs button:focus-visible{outline:none;color:var(--ink)}
+html.kbd-nav .view-tabs button:not([aria-pressed="true"]):focus-visible{text-decoration:underline;text-decoration-color:#77776c;text-underline-offset:6px}
 .view-tabs button[aria-pressed="true"]::after{content:'';position:absolute;bottom:-14px;left:0;right:0;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--amb-a),var(--amb-b),var(--amb-c));transition:bottom .28s var(--ease-out)}
 .browse-main.is-stuck .view-tabs button[aria-pressed="true"]::after{bottom:-3px}
 .filter-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:0 1 420px;min-width:0}
 .search-field{position:relative;display:block;flex:1;min-width:0}
 #q{height:38px;padding:7px 36px 7px 34px;border-color:transparent;background-color:transparent;border-radius:6px;font-size:13px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Ccircle cx='8.5' cy='8.5' r='5.5' stroke='%23b1b1aa' stroke-width='1.5'/%3E%3Cpath d='m13 13 4 4' stroke='%23b1b1aa' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:16px;background-position:10px center}
 #q:hover,#q:focus{background-color:var(--surface)}
+#q:focus{border-color:var(--line)}
 .search-field>kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:11px;padding:0 5px}
 .search-field:focus-within>kbd{visibility:hidden}
 .filter-menu{position:relative;flex:none}
@@ -92,11 +97,12 @@ p{margin:10px 0 16px}.muted{color:var(--muted);font-size:13px}.nowrap{white-spac
 .filter-options label:has(input:checked){color:var(--ink)}
 .filter-options input{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;width:13px;height:13px;margin:0;padding:0;border:1px solid #73736a;border-radius:3px;background:transparent;cursor:pointer;flex:none}
 .filter-options input:checked{background:var(--ink);border-color:var(--ink)}
+html.kbd-nav .filter-options input:focus-visible{border-color:var(--ink)}
 .filter-options input:checked::after{content:'';width:6px;height:3px;border-left:1.5px solid var(--canvas);border-bottom:1.5px solid var(--canvas);transform:translateY(-1px) rotate(-45deg)}
 .countbar{display:flex;align-items:center;gap:18px;flex-shrink:0}
 #count{font-size:12px;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .recipe-sort select{width:auto;margin:0;padding:7px 26px 7px 4px;font-size:12px;background-color:transparent;border-color:transparent;background-position:right 4px center;background-size:13px}
-.recipe-sort select:hover{background-color:var(--surface)}
+.recipe-sort select:hover,html.kbd-nav .recipe-sort select:focus-visible{background-color:var(--surface)}
 .density-switch{display:inline-flex;gap:2px;padding:2px;border-radius:5px;background:var(--surface)}
 .density-switch button{font-size:12px;padding:4px 9px;border-radius:3px;color:var(--muted)}
 .density-switch button[aria-pressed="true"]{background:#3a3a36;color:var(--ink)}
@@ -121,7 +127,7 @@ p{margin:10px 0 16px}.muted{color:var(--muted);font-size:13px}.nowrap{white-spac
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:42px 28px;padding-top:5px}
 .recipe-tile{position:relative;display:flex;flex-direction:column;min-width:0;background:transparent}
 .card{display:flex;flex-direction:column;flex:1;min-width:0;width:100%;padding:0;text-align:left;border:0;border-radius:0;background:transparent}
-.card:hover{background:transparent}.card:focus-visible{outline-offset:5px}
+.card:hover{background:transparent}html.kbd-nav .card:focus-visible{outline:1px solid #52524c;outline-offset:5px;border-radius:6px}
 .card-media{display:flex;align-items:center;justify-content:center;width:100%;height:var(--image-height);min-width:0;background:transparent}
 .card img{display:block;width:auto;height:auto;max-width:100%;max-height:var(--image-height);border-radius:4px;background:transparent;box-shadow:0 10px 28px -14px rgb(0 0 0/.55),0 0 24px -10px color-mix(in oklab,var(--glow,transparent) 32%,transparent);transition:transform .55s var(--ease-out),box-shadow .55s var(--ease-out)}
 .card .text{width:100%;min-width:0;padding:13px 0 8px;overflow-wrap:anywhere}
@@ -210,8 +216,10 @@ dialog.is-focused .detail{display:block}dialog.is-focused .detail>div:not(.detai
 dialog.is-focused .detailimage{position:static;min-height:68vh;padding:16px 40px}
 dialog.is-focused .detailimage img{max-height:71vh;cursor:zoom-out}dialog.is-focused .detailimage p{display:none}
 .viewer-strip{display:none}dialog.is-focused .viewer-strip{display:flex;align-items:center;gap:8px;padding:12px 20px;overflow-x:auto;background:var(--canvas);border-top:1px solid var(--line)}
-.viewer-strip button{flex:0 0 66px;width:66px;height:54px;padding:3px;border-radius:4px;border:1px solid transparent;background:var(--surface)}
-.viewer-strip button[aria-pressed="true"]{border-color:var(--accent)}.viewer-strip img{display:block;width:100%;height:100%;object-fit:contain}.viewer-strip span{font-size:9px}
+.viewer-strip button{flex:0 0 66px;width:66px;height:54px;padding:3px;border-radius:4px;border:1px solid transparent;background:var(--surface);opacity:.48;transition:opacity .18s,border-color .18s,background .18s}
+.viewer-strip button:hover{opacity:.82;background:var(--hover)}
+.viewer-strip button[aria-pressed="true"]{opacity:1;border-color:rgb(240 238 232/.42);background:var(--hover)}.viewer-strip img{display:block;width:100%;height:100%;object-fit:contain}.viewer-strip span{font-size:9px}
+html.kbd-nav .viewer-strip button:focus-visible{outline:none;opacity:1;border-color:var(--ink)}
 
 /* Author and help dialogs share the same type and spacing. */
 #author-picker{width:min(980px,94vw);max-height:86vh}
@@ -362,6 +370,7 @@ body::after{content:'';position:fixed;inset:0;z-index:40;pointer-events:none;opa
 @keyframes chip-in{from{opacity:0;transform:scale(.4)}}
 .palette-hex{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font:11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s}
 .palette-chip:hover .palette-hex,.palette-chip:focus-visible .palette-hex{opacity:1}
+html.kbd-nav .palette-chip:focus-visible{outline:none;border-color:var(--ink);transform:translateY(-2px)}
 
 /* Flying image ghost for smooth return to the gallery card on close. */
 .fly-ghost{position:fixed;z-index:50;margin:0;object-fit:contain;pointer-events:none;border-radius:4px}

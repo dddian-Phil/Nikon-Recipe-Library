@@ -44,8 +44,8 @@ recentPhotoDelete=Array.isArray(recentPhotoDelete)?recentPhotoDelete.filter(item
 let newRecipeIds=new Set(data.syncMetadata?.newRecipeIds||[]),catalogRevision=data.syncMetadata?.revision||'',catalogLoading=false;
 const assignmentQueries=new Map();
 let keyboardNavigation=false;
-document.addEventListener('pointerdown',event=>{keyboardNavigation=false;event.target.closest('.card,.photo-mini,.viewer-topnav button')?.classList.add('pointer-focus-return')},true);
-document.addEventListener('keydown',()=>{keyboardNavigation=true;const elements=document.querySelector('dialog[open]')?[document.activeElement]:document.querySelectorAll('.pointer-focus-return');for(const element of elements)element?.classList.remove('pointer-focus-return')},true);
+document.addEventListener('pointerdown',event=>{keyboardNavigation=false;document.documentElement.classList.remove('kbd-nav');event.target.closest('.card,.photo-mini,.viewer-topnav button')?.classList.add('pointer-focus-return')},true);
+document.addEventListener('keydown',event=>{if(event.key!=='Tab')return;keyboardNavigation=true;document.documentElement.classList.add('kbd-nav');const elements=document.querySelector('dialog[open]')?[document.activeElement]:document.querySelectorAll('.pointer-focus-return');for(const element of elements)element?.classList.remove('pointer-focus-return')},true);
 const viewers={recipe:{queue:[],id:null,focus:false,origin:null},photo:{queue:[],id:null,focus:false,origin:null}};
 const controls=['q','author','camera','lens','base'];
 const paneFilters={recipes:{},photos:{}};
