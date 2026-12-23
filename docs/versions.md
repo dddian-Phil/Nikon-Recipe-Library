@@ -1,19 +1,25 @@
 # 版本保存与成对恢复
 
-## v2 当前稳定版
+[三代首页对照 · V1 卡片版 / V2 极简版 / V3 极简动态取色](version-gallery.md)
 
-更新日期：2026-11-04。本地资料库和网页版的 v2 各只保留一个最新保存点：
+## V3 极简动态取色
 
-| 部分 | 分支 | 固定标签 |
-| --- | --- | --- |
-| 本地完整资料库 | main | [v2](https://github.com/dddian-Phil/Nikon-Recipe-Library/tree/v2) |
-| 线上展示页 | codex/static-deploy | [v2-web](https://github.com/dddian-Phil/Nikon-Recipe-Library/tree/v2-web) |
+本地 macOS 正式版的 [v3-chroma](https://github.com/dddian-Phil/Nikon-Recipe-Library/tree/v3-chroma) 标签指向 `deed094`。V3 在 V2 的极简画廊上加入动态取色、色值复制、照片切换动画和悬浮工具栏。公开网页仍为 V2，尚无 V3 网页标签。
 
-v2 保留深色图库、手机横滑切换、自托管中文字体和只读网页。本次将喜欢与收藏统一为 SVG 图标，避免 iPhone 显示彩色 emoji；方案与实拍分别提供自身的作者、相机、镜头和优化校准筛选，并各自保留筛选条件。实拍快门显示分数，焦距显示 mm，参数名称统一；两类详情的左右箭头不再显示方框或底部轮廓。网页版已同步当前本地界面及 144 个方案、23 张实拍，未变化的展示图复用已有文件。
+## V2 极简版
 
-这两个标签不会自动随分支移动，仅按用户明确要求更新。可用 `git rev-parse 'v2^{commit}'` 和 `git rev-parse 'v2-web^{commit}'` 查询当前完整提交。旧的 v2 备份标签和压缩包已按要求删除，v1 历史版本不变。
+2026 年 11 月 25 日更新了这一对标签。
 
-当前唯一一套 v2 本机独立备份保存在 `local/versions/v2-20261102-updated/`：
+| 部分 | 分支 | 标签 | 提交 |
+| --- | --- | --- | --- |
+| 本地完整资料库 | `codex/macos` | [v2](https://github.com/dddian-Phil/Nikon-Recipe-Library/tree/v2) | `54fea9c` |
+| 线上展示页 | `codex/static-deploy` | [v2-web](https://github.com/dddian-Phil/Nikon-Recipe-Library/tree/v2-web) | `23b517f` |
+
+V2 采用深色画廊布局，支持手机横滑、独立筛选和矢量收藏图标。网页版同步了这一代的标题排版和浏览功能，公开快照包含 144 个方案、68 位作者和 29 张实拍。本地版还支持 JPEG 导入和可撤销的批量删除。
+
+这两个标签不会自动随分支移动，仅按用户明确要求更新。可用 `git rev-parse 'v2^{commit}'` 和 `git rev-parse 'v2-web^{commit}'` 查询当前完整提交。
+
+`local/versions/v2-20261102-updated/` 保存的是 2026 年 11 月 4 日的早期 V2 备份（本地 `218746e`、网页 `dc74c9a`）。要查看 11 月 25 日的版本，请使用上表中的标签。早期备份包含以下文件。
 
 - `v2-project.zip`：本地版已跟踪的源码、说明、图标和测试。
 - `v2-web.zip`：网页版源码及已经公开的方案、样片和压缩实拍。
@@ -23,13 +29,13 @@ v2 保留深色图库、手机横滑切换、自托管中文字体和只读网�
 
 备份目录被 Git 忽略。原始照片、个人记录、运行配置和下载缓存不包含在源码备份中，也不会因为保存标签而改变。需要恢复 v2 时，应成对使用 v2 和 v2-web；现有 `scripts/windows/restore-v1.cmd` 仍然只恢复 v1，不会自动改为恢复 v2。
 
-## v1 历史版本
+## V1 卡片版
 
-改版前的所有已有修改已经提交；本地和 GitHub 均保存了下面两个配套标签。
+V1 使用独立卡片和常驻筛选栏。配套网页快照包含 144 个方案、68 位作者和 26 张实拍。
 
 | 部分 | 分支 | v1 标签 | 完整提交 |
 | --- | --- | --- | --- |
-| 本地完整资料库 | main | v1 | 81901f7c8e7ca0eb9782676d63e3810361344d34 |
+| 本地完整资料库 | `main`（当时的分支名） | v1 | 81901f7c8e7ca0eb9782676d63e3810361344d34 |
 | 线上展示页 | codex/static-deploy | v1-web | 39c85361bf9a58dbe611c26023a7f3ebe381b61d |
 
 GitHub 地址：https://github.com/dddian-Phil/Nikon-Recipe-Library/tree/v1 和 https://github.com/dddian-Phil/Nikon-Recipe-Library/tree/v1-web 。标签固定保留，不随分支的新提交移动。

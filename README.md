@@ -1,5 +1,7 @@
 # Nikon Recipe Library
 
+[三代首页对照 · V1 卡片版 / V2 极简版 / V3 极简动态取色](docs/version-gallery.md)
+
 本地浏览尼康云创色彩方案、作者头像、官方样片与拍摄参数，并将自己的 JPG / NEF 照片关联到使用的方案。
 
 支持按作者和器材筛选、方案收藏、照片喜欢、自动增量扫描、可搜索的手动关联及个人记录备份。官方方案由网页手动同步，提供新增标记与发布排序。界面使用中文，文件和目录使用英文。启动脚本按系统收在 `scripts/macos/` 和 `scripts/windows/`，`.command` 用于 macOS，`.cmd` 用于 Windows。
